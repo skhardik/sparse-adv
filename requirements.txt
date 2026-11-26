@@ -1,0 +1,6 @@
+torch
+torchvision
+# >=0.34 provides the `hf` CLI (`hf auth login`); older versions only have `huggingface-cli`
+huggingface_hub>=0.34
+numpy
+tqdm

@@ -218,3 +218,11 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Project: never commit weights or data
+checkpoints/
+data/
+*.pt
+*.pth
+*.ckpt
+wandb/
