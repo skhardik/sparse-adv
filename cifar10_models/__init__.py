@@ -2,6 +2,9 @@
 # https://github.com/huyvnphan/PyTorch_CIFAR10 (MIT, see LICENSE in this folder).
 # Only this __init__.py is ours.
 
+# Model definitions in this folder are copied unchanged from
+# https://github.com/huyvnphan/PyTorch_CIFAR10 (MIT, see LICENSE in this folder).
+# Only this __init__.py is ours.
 import os
 import sys
 
@@ -9,14 +12,15 @@ import torch
 from huggingface_hub import hf_hub_download
 from huggingface_hub.errors import RepositoryNotFoundError
 
-# Allow importing config.py from the repo root regardless of working directory
+try:
+    from .densenet import densenet121 as _densenet121
+    from .resnet import resnet18 as _resnet18
+except ImportError:
+    # Fallback if __init__.py is executed directly instead of imported as a package
+    from densenet import densenet121 as _densenet121
+    from resnet import resnet18 as _resnet18
+
 _REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-if _REPO_ROOT not in sys.path:
-    sys.path.insert(0, _REPO_ROOT)
-
-from .densenet import densenet121 as _densenet121
-from .resnet import resnet18 as _resnet18
-
 _CHECKPOINT_DIR = os.path.join(_REPO_ROOT, "checkpoints")
 
 _ARCH_BUILDERS = {
@@ -25,26 +29,33 @@ _ARCH_BUILDERS = {
 }
 
 
+def _get_repo_id() -> str:
+    if _REPO_ROOT not in sys.path:
+        sys.path.insert(0, _REPO_ROOT)
+    from config import REPO_ID
+    return REPO_ID
+
+
 def _download_ckpt(path_in_repo: str, local_dir: str = _CHECKPOINT_DIR) -> str:
     """Download a checkpoint from HF into checkpoints/ (cached locally after first run)."""
     local_path = os.path.join(local_dir, path_in_repo)
     if os.path.isfile(local_path):
         return local_path
+    repo_id = _get_repo_id()
     try:
         return hf_hub_download(
-            repo_id=REPO_ID,
+            repo_id=repo_id,
             filename=path_in_repo,
             local_dir=local_dir,
         )
     except RepositoryNotFoundError as exc:
         raise RuntimeError(
-            f"Cannot access {REPO_ID}. It is private: run `hf auth login` "
+            f"Cannot access {repo_id}. It is private: run `hf auth login` "
             "with an account in the ece661sparseattack organization."
         ) from exc
 
 
 def _load_dense(arch: str, pretrained: bool = False, progress: bool = True, device: str = "cpu", **kwargs):
-    # Always build with pretrained=False so upstream code doesn't look for cifar10_models/state_dicts/
     model = _ARCH_BUILDERS[arch](pretrained=False, progress=progress, device=device, **kwargs)
     if pretrained:
         ckpt_path = _download_ckpt(f"dense/{arch}.pt")
@@ -76,3 +87,9 @@ def load_sparse_model(filename: str, device: str = "cpu", **kwargs):
 
 
 __all__ = ["densenet121", "resnet18", "load_sparse_model"]
+
+
+if __name__ == "__main__":
+    m = resnet18(pretrained=True)
+    print("Successfully loaded:", type(m).__name__)
+    
