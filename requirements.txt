@@ -4,3 +4,5 @@ torchvision
 huggingface_hub>=0.34
 numpy
 tqdm
+python-dotenv
+openai
