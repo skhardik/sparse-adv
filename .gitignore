@@ -226,6 +226,7 @@ __marimo__/
 checkpoints/
 cifar10_models/state_dicts/
 data/
+# results/
 *.pt
 *.pth
 *.ckpt

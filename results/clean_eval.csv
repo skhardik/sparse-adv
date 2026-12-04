@@ -1,0 +1,3 @@
+checkpoint,arch,method,target_sparsity,top1_acc,top5_acc,avg_loss,mean_conf,ms_per_image,global_sparsity_pct,conv_sparsity_pct,zero_filters_pct,zero_channels_pct,nonzero_params,total_params,valid
+dense/densenet121.pt,densenet121,dense,0,94.06,99.78,0.24352581191062928,94.59414783477783,2.898577528400165,0.0,0.0,0.0,0.0,6872768,6872768,PASS
+dense/resnet18.pt,resnet18,dense,0,93.07,99.74,0.252816330242157,94.84787546157837,1.0927954650000173,0.0,0.0,0.0,0.0,11164352,11164352,PASS
