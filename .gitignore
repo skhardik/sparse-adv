@@ -221,6 +221,7 @@ __marimo__/
 
 # Project: never commit weights or data
 checkpoints/
+cifar10_models/state_dicts/
 data/
 *.pt
 *.pth
