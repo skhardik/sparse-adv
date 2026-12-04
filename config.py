@@ -6,6 +6,13 @@ import torch
 
 from cifar10_models import densenet121, resnet18
 
+# Top of config.py
+from dotenv import load_dotenv
+from openai import OpenAI
+
+load_dotenv()  # Automatically populates HF_TOKEN, OPENAI_API_KEY, and OPENAI_BASE_URL
+DEFAULT_GEMINI_MODEL = "gemini-3.6-flash"
+
 # Private Hugging Face model repo that holds all checkpoints.
 REPO_ID = "ece661sparseattack/modelss"
 
@@ -55,3 +62,11 @@ def load_model(path, arch=None):
     state_dict = torch.load(path, map_location="cpu")
     model.load_state_dict(state_dict)
     return model
+
+def get_gemini_client() -> OpenAI:
+    """Return an OpenAI client configured via OPENAI_API_KEY and OPENAI_BASE_URL in .env."""
+    if not os.getenv("OPENAI_API_KEY"):
+        raise RuntimeError(
+            "OPENAI_API_KEY is not set. Copy .env.example to .env and add your course key."
+        )
+    return OpenAI()
