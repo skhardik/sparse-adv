@@ -122,7 +122,9 @@ def build_masks(model, arch, method, sparsity):
 
     for name, conv in prunable_convs(model, arch):
         W = conv.weight.detach().float()
-        mask = torch.ones_like(conv.weight)
+        # Contiguous even if the model is channels_last, so view(-1) and the
+        # flatten() indices above use the same (logical) element order.
+        mask = torch.ones_like(conv.weight, memory_format=torch.contiguous_format)
 
         if method == "l1":
             pruned = _smallest(W.abs().flatten(), frac)
