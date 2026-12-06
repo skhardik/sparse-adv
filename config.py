@@ -4,6 +4,8 @@ import re
 
 import torch
 
+REPO_ROOT = os.path.dirname(os.path.abspath(__file__))
+
 from cifar10_models import densenet121, resnet18
 
 # Top of config.py
@@ -24,8 +26,25 @@ SPARSITIES = [20, 40, 60, 80]
 CIFAR10_MEAN = (0.4914, 0.4822, 0.4465)
 CIFAR10_STD = (0.2471, 0.2435, 0.2616)
 
-# dense/{arch}.pt and sparse/{arch}_{method}_{sparsity}.pt
-DENSE_NAME_RE = re.compile(r"^(%s)\.pt$" % "|".join(ARCHS))
+# The stem (first conv, sees the raw image) is never pruned. See Sparsity Considerations.md section 4b.
+STEM = {"resnet18": "conv1", "densenet121": "features.conv0"}
+
+# Shared training recipe, based on how the huyvnphan checkpoints were trained
+# (SGD + Nesterov 0.9, weight decay 1e-2 on all params, warmup + cosine).
+# Their peak LR (1e-2) knocks the converged model off its minimum (loss 0.1 -> 1.4 in a few
+# steps, tested), so we fine-tune at 1e-3, the LR Li et al. 2017 use for CIFAR fine-tuning.
+# Use the same values for every model, including the dense fine-tuned control.
+LR = 1e-3
+MOMENTUM = 0.9
+WEIGHT_DECAY = 1e-2
+BATCH_SIZE = 128
+WARMUP_EPOCHS = 1
+EPOCHS_PENALTY = 25
+EPOCHS_FINETUNE = 40  # Li et al. 2017 and Liu et al. 2019 use 40 for CIFAR
+
+# dense/{arch}.pt (pretrained), dense/{arch}_ft.pt (dense fine-tuned control)
+# and sparse/{arch}_{method}_{sparsity}.pt
+DENSE_NAME_RE = re.compile(r"^(%s)(_ft)?\.pt$" % "|".join(ARCHS))
 SPARSE_NAME_RE = re.compile(
     r"^(%s)_(%s)_(%s)\.pt$"
     % ("|".join(ARCHS), "|".join(METHODS), "|".join(str(s) for s in SPARSITIES))
@@ -37,6 +56,11 @@ _BUILDERS = {"resnet18": resnet18, "densenet121": densenet121}
 def sparse_name(arch, method, sparsity):
     """Checkpoint filename for a sparse model, e.g. resnet18_filter_60.pt."""
     return f"{arch}_{method}_{sparsity}.pt"
+
+
+def control_name(arch):
+    """Checkpoint filename for the dense fine-tuned control, e.g. resnet18_ft.pt."""
+    return f"{arch}_ft.pt"
 
 
 def build_model(arch):
