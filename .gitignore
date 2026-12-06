@@ -151,6 +151,8 @@ activemq-data/
 
 # Environments
 .env
+.env.*
+!.env.example
 .envrc
 .venv
 env/
@@ -158,6 +160,7 @@ venv/
 ENV/
 env.bak/
 venv.bak/
+environment.yml
 
 # Spyder project settings
 .spyderproject
@@ -221,7 +224,9 @@ __marimo__/
 
 # Project: never commit weights or data
 checkpoints/
+cifar10_models/state_dicts/
 data/
+# results/
 *.pt
 *.pth
 *.ckpt
