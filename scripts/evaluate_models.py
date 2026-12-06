@@ -210,6 +210,8 @@ def main():
             path = _download_ckpt(f"sparse/{fname}", local_dir=args.ckpt_dir)
             model.load_state_dict(torch.load(path, map_location=device, weights_only=True))
 
+        # The builders' device= only sets map_location for loading; move the model explicitly.
+        model = model.to(device)
         sparsity_stats = compute_sparsity_stats(model)
         eval_stats = evaluate_clean(model, loader, device)
 
