@@ -87,6 +87,22 @@ Both architectures use pre-activation BatchNorm on concatenated inputs (DenseNet
 
 ---
 
+## 4b. Decisions made so far (2026-12-05)
+
+These override the open questions below where they overlap.
+
+- **Prunable layers (Q1, Q2).** All three methods prune every conv layer except the stem, on both architectures. This includes ResNet block `conv2` and the downsample convs for `filter` and `channel`, not just `conv1`. *Why:* we zero weights rather than delete them, so the residual-coupling problem in §3.7 doesn't apply (tensor shapes never change). Covering the same layers with every method means a sparsity label like "60" means the same share of conv weights for `l1`, `filter` and `channel`, which removes the Q1 confound.
+- **Stem stays dense.** *Why:* it is tiny (1,728 weights, under 0.03 %), structured pruning would remove whole colour channels (it has only 3 inputs), keeping the first layer dense is standard practice, and it keeps the layer where the patch enters identical across all models.
+- **Mask, don't delete.** Pruned weights are set to exactly 0 and kept in the model. Model shape and checkpoint size don't change, and there is no speed-up. We study robustness, not efficiency.
+- **BatchNorm after a pruned filter (Q4).** For `filter` pruning, also zero the γ and β entries of the BN that normalizes that output channel, and keep them in the mask. On DenseNet this means the matching entries in every later BN that sees the channel (`norm2` for `conv1`; later layers' `norm1`, transition `norm` or `norm5` for `conv2`). `channel` pruning needs no BN change. *Why:* otherwise BN turns a zeroed channel into a constant β, so a "pruned" feature would still send a signal forward.
+- **`filter` / `channel` on DenseNet (Q3).** Each method is defined on one layer's own weight tensor `[out, in, k, k]`: `filter` zeroes `W[o, :, :, :]`, `channel` zeroes `W[:, i, :, :]`. No coordination across layers. *Why:* DenseNet concatenates every layer's output onto the input of every later layer, so "the same channel" appears in many layers. Coordinating across all of them would be complex and would blur the two methods together. Defining each method on a single layer keeps both simple to implement and explain, and it leaves a real difference between them: `filter` removes a feature for every later layer, while `channel` only cuts one layer's connection to an earlier feature. That difference is part of what we compare, and the report should state it.
+- **Group-lasso scaling (Q5).** Scale each group's norm by √(group size) and average each method's penalty over its groups (or weights for `l1`). *Why:* group sizes vary a lot between layers, and without scaling one λ would push some layers far harder than others and couldn't be compared across methods.
+- **Same fraction in every layer (Q6).** Confirmed. This matches the "uniform" baseline in the pruning literature, which also keeps the first layer dense.
+- **Dense fine-tuned control (Q9).** Add one per architecture: the same schedule with λ = 0 and no pruning.
+- **Reuse the penalty phase (Q8).** Run the penalty phase once per (arch, method), save it, then branch into the four sparsity levels for pruning and masked fine-tuning. *Why:* the penalty phase doesn't depend on the target level, so this halves training and gives the four levels a shared parent.
+- **No accuracy threshold (Q11).** Every model is trained, reported and analyzed. No model is excluded. Instead: ASR is computed only over test images the model classifies correctly when clean, clean accuracy is reported next to every ASR, and we plot ASR against clean accuracy. *Why:* this lets readers see whether an ASR change is about sparsity or just a weaker model, and it avoids deciding what to exclude after seeing the results.
+- **Training recipe reference (Q10, in progress).** The huyvnphan checkpoints were trained (per their `train.py`/`module.py` defaults) with SGD, Nesterov momentum 0.9, LR 1e-2, weight decay 1e-2 on all parameters, batch 256, 100 epochs, and warmup (30 % of steps) + cosine decay to ~0. Our fine-tuning settings should start from this recipe. Epoch counts will come from a pilot run, fixed for all models, with the final-epoch result reported (no per-model early stopping).
+
 ## 5. Open questions
 
 Each question gives what is undecided, why it matters and a recommendation. Q1–Q5 change what the trained models *are*, so they need answers before training starts. The rest can be settled during training or analysis.
