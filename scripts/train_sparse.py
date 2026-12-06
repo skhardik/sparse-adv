@@ -28,7 +28,7 @@ import torch
 
 import config
 from cifar10_models import _download_ckpt
-from sparsity import apply_masks, build_masks, report, sparsity_penalty
+from sparsity import apply_masks, build_masks, prunable_convs, report, sparsity_penalty
 from training import evaluate, get_device, load_cifar10, seed_everything, train
 
 
@@ -70,6 +70,13 @@ def resolve_lambda(lam, arch, method, lambda_dir):
         chosen = json.load(f)["lam"]
     print(f"Using lambda = {chosen:g} from {path}")
     return chosen
+
+
+@torch.no_grad()
+def masked_nonzeros(model, masks):
+    """Number of entries that are masked out but not exactly zero (should be 0)."""
+    params = dict(model.named_parameters())
+    return sum(int((params[k][mask == 0] != 0).sum()) for k, mask in masks.items())
 
 
 def check_saved(path, model, arch):
@@ -193,6 +200,10 @@ def main():
             masks = build_masks(model, arch, method, s)
             apply_masks(model, masks)
             pruned = report(model, arch)
+            conv_masks = [masks[f"{n}.weight"] for n, _ in prunable_convs(model, arch)]
+            target = 100.0 * sum(int((mk == 0).sum()) for mk in conv_masks) / sum(mk.numel() for mk in conv_masks)
+            print(f"Mask covers {target:.2f}% of prunable conv weights; "
+                  f"{pruned['prunable'] - target:.2f} points more were already exactly zero")
             acc_pruned = evaluate(model, data, use_amp=use_amp, channels_last=channels_last)
             print(f"Pruned to {pruned['prunable']:.2f}% of prunable conv weights "
                   f"({pruned['all_conv']:.2f}% of all conv weights); accuracy {acc_pruned:.2f}%")
@@ -204,9 +215,12 @@ def main():
                   log=lambda r: append_csv(log_path, r), phase=f"finetune {s}%",
                   forward_model=fmodel, **hp)
 
-            after = report(model, arch)
-            if abs(after["prunable"] - pruned["prunable"]) > 1e-6:
-                raise RuntimeError(f"sparsity drifted during fine-tuning: {pruned} -> {after}")
+            # Every masked entry must still be exactly zero. (The total zero count can move a
+            # little: unmasked weights that only see pruned inputs decay to ~1e-45 and flip
+            # between that and 0 in float32. Those are real zeros, not a masking bug.)
+            leaked = masked_nonzeros(model, masks)
+            if leaked:
+                raise RuntimeError(f"{leaked} masked weights became non-zero during fine-tuning")
             save_state_dict(model, final_path)
             stats = check_saved(final_path, model, arch)
             acc = evaluate(model, data, use_amp=use_amp, channels_last=channels_last)
