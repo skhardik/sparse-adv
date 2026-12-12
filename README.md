@@ -100,3 +100,7 @@ notebooks/        Colab notebooks that train and upload all models for one archi
 ## License
 
 MIT, see [LICENSE](LICENSE). Code in `cifar10_models/` comes from huyvnphan/PyTorch_CIFAR10 and keeps its own MIT license.
+
+The paper and supplementary material in [`paper/`](paper/) are © the authors and are not covered by the MIT license.
+
+The MIT license covers the code in this repo. Model checkpoints are kept separately in the Hugging Face repo `ece661sparseattack/modelss` (see [Setup](#setup)); if you'd like access to them, feel free to reach out to the authors.
