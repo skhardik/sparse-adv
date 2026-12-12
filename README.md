@@ -96,3 +96,7 @@ training.py       GPU data pipeline (CIFAR-10 kept on the GPU) and the training 
 scripts/          download/upload_weights.py, lambda_sweep.py, train_sparse.py, evaluate_models.py
 notebooks/        Colab notebooks that train and upload all models for one architecture
 ```
+
+## License
+
+MIT, see [LICENSE](LICENSE). Code in `cifar10_models/` comes from huyvnphan/PyTorch_CIFAR10 and keeps its own MIT license.
