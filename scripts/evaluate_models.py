@@ -20,7 +20,7 @@ from huggingface_hub.errors import RepositoryNotFoundError
 from torch.utils.data import DataLoader
 from torchvision import datasets, transforms
 
-from cifar10_models import densenet121, load_sparse_model, resnet18
+from cifar10_models import _download_ckpt, densenet121, load_sparse_model, resnet18
 from config import (
     ARCHS,
     CIFAR10_MEAN,
@@ -167,6 +167,8 @@ def discover_checkpoints(ckpt_dir: str, local_only: bool, arch_filter: str | Non
 def parse_metadata(kind: str, fname: str) -> dict:
     stem = fname[:-3]  # strip .pt
     if kind == "dense":
+        if stem.endswith("_ft"):  # dense fine-tuned control, e.g. resnet18_ft.pt
+            return {"arch": stem[:-3], "method": "dense_ft", "target_sparsity": 0}
         return {"arch": stem, "method": "dense", "target_sparsity": 0}
     arch, method, sparsity = stem.split("_")
     return {"arch": arch, "method": method, "target_sparsity": int(sparsity)}
@@ -197,11 +199,19 @@ def main():
     rows = []
     for kind, fname in items:
         meta = parse_metadata(kind, fname)
-        if kind == "dense":
+        if kind == "dense" and meta["method"] == "dense_ft":
+            model = dense_builders[meta["arch"]](pretrained=False, device=str(device))
+            path = _download_ckpt(f"dense/{fname}", local_dir=args.ckpt_dir)
+            model.load_state_dict(torch.load(path, map_location=device, weights_only=True))
+        elif kind == "dense":
             model = dense_builders[meta["arch"]](pretrained=True, device=str(device))
         else:
-            model = load_sparse_model(fname, device=str(device))
+            model = dense_builders[meta["arch"]](pretrained=False, device=str(device))
+            path = _download_ckpt(f"sparse/{fname}", local_dir=args.ckpt_dir)
+            model.load_state_dict(torch.load(path, map_location=device, weights_only=True))
 
+        # The builders' device= only sets map_location for loading; move the model explicitly.
+        model = model.to(device)
         sparsity_stats = compute_sparsity_stats(model)
         eval_stats = evaluate_clean(model, loader, device)
 

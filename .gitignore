@@ -231,3 +231,4 @@ data/
 *.pth
 *.ckpt
 wandb/
+asher-ipynb-checkpoints/
